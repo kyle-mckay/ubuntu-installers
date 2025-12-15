@@ -9,6 +9,9 @@ VERBOSE=false
 DEBUG=false
 HEADLESS=false
 
+# Addons
+COCKPIT_FILE_SHARING=false
+
 # Colors
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
@@ -51,18 +54,27 @@ dump_state() {
     fi
 
     log "DEBUG" "--- Current Configuration ---"
-    log "DEBUG" "VERBOSE:         $VERBOSE"
-    log "DEBUG" "DEBUG MODE:      $DEBUG"
-    log "DEBUG" "HEADLESS:        $HEADLESS"
+    log "DEBUG" "VERBOSE:              $VERBOSE"
+    log "DEBUG" "DEBUG MODE:           $DEBUG"
+    log "DEBUG" "HEADLESS:             $HEADLESS"
     
-    if [ ${#SERVICES_TO_RUN[@]} -eq 0 ]; then
-        log "DEBUG" "TARGETS:       (None - Interactive Mode)"
-    else
-        # Print array contents
-        log "DEBUG" "TARGETS:       [${SERVICES_TO_RUN[*]}]"
-    fi
+    log "DEBUG" "--- ADDONS                ---"
+    log "DEBUG" "COCKPIT_FILE_SHARING: $COCKPIT_FILE_SHARING"
+
     log "DEBUG" "-----------------------------"
 }
+
+# ==============================================================================
+# ROOT CHECK
+# ==============================================================================
+log "DEBUG" "Checking for root privileges..."
+log "DEBUG" "EUID is $EUID"
+if [[ $EUID -ne 0 ]]; then
+   log "DEBUG" "Not running as root."
+   log "WARNING" "This script must be run as root. Some installations may fail. Consider re-running with sudo."
+else
+   log "DEBUG" "Running as root."
+fi
 
 # ==============================================================================
 # ARGUMENT PARSING
@@ -74,13 +86,68 @@ while [[ $# -gt 0 ]]; do
         -v|--verbose) VERBOSE=true; shift ;;
         --debug) DEBUG=true; VERBOSE=true; set -x; shift ;; # set -x prints every command for debug
         --headless) HEADLESS=true; shift ;;
+        --cockpit-file-sharing) COCKPIT_FILE_SHARING=true; shift ;;
         *) shift ;;
     esac
 done
 
 # ==============================================================================
+# ADDON LOGIC
+# ==============================================================================
+
+# Cockpit File Sharing
+# A Cockpit plugin for managing Samba and NFS shares.
+# https://github.com/45Drives/cockpit-file-sharing?tab=readme-ov-file#ubuntu-2004
+
+cockpit-file-sharing() {
+
+    log "INFO" "Adding 45Drives Repo"
+    if [ "$VERBOSE" = true ]; then
+        curl -sSL https://repo.45drives.com/setup | bash
+    else
+        curl -sSL https://repo.45drives.com/setup | bash > /dev/null 2>&1
+    fi
+
+    log "DEBUG" "Installing cockpit-file-sharing package"
+    if [ "$VERBOSE" = true ]; then
+        apt-get update && sudo apt install cockpit-file-sharing
+    else
+        apt-get update && sudo apt install cockpit-file-sharing > /dev/null 2>&1
+    fi 
+
+    log "INFO" "cockpit-file-sharing addon installed."
+
+}
+
+# Cockpit Navigator
+# A Featureful File System Browser for Cockpit - remotely browse, manage, edit, upload, and download files on your server through your web browser.
+# https://github.com/45Drives/cockpit-navigator?tab=readme-ov-file#from-45drives-repositories
+
+cockpit-navigator() {
+
+    log "INFO" "Adding 45Drives Repo"
+    if [ "$VERBOSE" = true ]; then
+        curl -sSL https://repo.45drives.com/setup | bash
+    else
+        curl -sSL https://repo.45drives.com/setup | bash > /dev/null 2>&1
+    fi
+
+    log "DEBUG" "Installing cockpit-navigator package"
+    if [ "$VERBOSE" = true ]; then
+        apt-get update && sudo apt sudo apt install cockpit-navigator
+    else
+        apt-get update && sudo apt sudo apt install cockpit-navigator > /dev/null 2>&1
+    fi 
+
+    log "INFO" "cockpit-navigator addon installed."
+
+}
+
+# ==============================================================================
 # INSTALLER LOGIC
 # ==============================================================================
+
+dump_state
 
 # Installation Instructions
 # https://cockpit-project.org/running#ubuntu
@@ -108,3 +175,9 @@ fi
 
 # 4. Enable the socket so it starts on boot
 systemctl enable --now cockpit.socket
+
+# 5. Addons
+
+if [ "$COCKPIT_FILE_SHARING" = true ]; then
+    cockpit-file-sharing
+fi
