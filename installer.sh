@@ -14,6 +14,7 @@ INSTALLER_FILE="setup.sh"
 # State Variables
 VERBOSE=false
 DEBUG=false
+TRACE=false
 TEST_INSTALLER=false
 SERVICES_TO_RUN=()
 CUSTOM_ARGS=""
@@ -62,6 +63,7 @@ dump_state() {
     log "DEBUG" "--- Current Configuration ---"
     log "DEBUG" "VERBOSE:         $VERBOSE"
     log "DEBUG" "DEBUG MODE:      $DEBUG"
+    log "DEBUG" "TRACE MODE:      $TRACE"
     log "DEBUG" "TEST INSTALLER:  $TEST_INSTALLER"
     log "DEBUG" "CUSTOM_ARGS:     '$CUSTOM_ARGS'"
     
@@ -72,6 +74,19 @@ dump_state() {
         log "DEBUG" "TARGETS:       [${SERVICES_TO_RUN[*]}]"
     fi
     log "DEBUG" "-----------------------------"
+}
+
+help() {
+    echo "Usage: $0 [options]"
+    echo
+    echo "Options:"
+    echo "  -v, --verbose               Enable verbose output"
+    echo "  -d, --debug                 Enable debug output"
+    echo "  --trace                     Enable trace mode (for debugging)"
+    echo "  --test-installer            Test the overhead installer without running the installation scripts"
+    echo "  -c, --custom <args>         Pass custom arguments to the installer"
+    echo "  -i, --install <services>    Install specified services (space-separated)"
+    echo "  -h, --help                  Show this help message and exit"
 }
 
 # ==============================================================================
@@ -88,6 +103,13 @@ while [[ $# -gt 0 ]]; do
         -d|--debug)
             DEBUG=true
             VERBOSE=true
+            shift
+            ;;
+        --trace)
+            DEBUG=true
+            VERBOSE=true
+            TRACE=true
+            set -x;
             shift
             ;;
         --test-installer)
@@ -111,6 +133,10 @@ while [[ $# -gt 0 ]]; do
                 SERVICES_TO_RUN+=("$1")
                 shift
             done
+            ;;
+        -h|--help)
+            help
+            exit 0
             ;;
         *)
             log "ERROR" "Unknown option: $1"
